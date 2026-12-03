@@ -1,0 +1,18 @@
+--- a/rps_wasm.cpp	2026-10-16 01:09:35.884938383 -0300
++++ b/rps_wasm.cpp	2026-10-17 20:21:46.513984561 -0300
+@@ -74,6 +74,7 @@
+ #include "xboard.h"
+ 
+ using namespace Stockfish;
++extern "C" int bloxy_init(const char *tbpath);
+ 
+ namespace {
+ 
+@@ -181,6 +182,7 @@
+     Threads.set(size_t(Options["Threads"]));
+     Search::clear();
+     Eval::NNUE::init();
++    bloxy_init(nullptr);   // Bloxy Cola's evaluation; the race tables arrive later through bloxy_set_tables
+ 
+     std::cout << engine_info() << std::endl;
+ 

@@ -1,0 +1,53 @@
+--- a/src/evaluate.cpp	2026-10-16 01:12:38.410662977 -0300
++++ b/src/evaluate.cpp	2026-10-17 20:08:16.193743952 -0300
+@@ -29,6 +29,9 @@
+ 
+ #include "bitboard.h"
+ #include "evaluate.h"
++extern "C" int bloxy_eval(const unsigned char *b, int side, int quiet);
++extern "C" int bloxy_init(const char *tbpath);
++namespace Stockfish { bool bloxyEval = true; int bloxyScale = 100; }
+ #include "material.h"
+ #include "misc.h"
+ #include "pawns.h"
+@@ -1607,6 +1610,19 @@
+ 
+ Value Eval::evaluate(const Position& pos) {
+ 
++  if (pos.rps_v6() && !Eval::useNNUE && bloxyEval)
++  {
++      // Bloxy Cola's evaluation: hand-made features, a learned correction and exact corner races
++      unsigned char b[81] = {};
++      for (Bitboard bb = pos.pieces(); bb;)
++      {
++          Square s = pop_lsb(bb);
++          Piece pc = pos.piece_on(s);
++          int t = int(type_of(pc) - CUSTOM_PIECE_1);
++          b[int(rank_of(s)) * 9 + int(file_of(s))] = (unsigned char)(1 + t + (color_of(pc) == BLACK ? 3 : 0));
++      }
++      return Value(bloxy_eval(b, pos.side_to_move() == WHITE ? 0 : 1, pos.rule50_count()) * bloxyScale / 100);
++  }
+   if (pos.rps_v6() && !Eval::useNNUE)
+   {
+       // Transparent baseline fallback for play without a validated V6 network.
+--- a/src/main.cpp	2026-10-16 01:12:38.398583601 -0300
++++ b/src/main.cpp	2026-10-17 20:08:16.194610169 -0300
+@@ -27,6 +27,8 @@
+ #include "thread.h"
+ #include "tt.h"
+ #include "uci.h"
++#include <cstdlib>
++namespace Stockfish { extern bool bloxyEval; extern int bloxyScale; }
+ 
+ #include "piece.h"
+ #include "variant.h"
+@@ -35,7 +37,9 @@
+ 
+ using namespace Stockfish;
+ 
++extern "C" int bloxy_init(const char *tbpath);
+ int main(int argc, char* argv[]) {
++  { const char* tp = getenv("BLOXY_TB"); bloxy_init(tp ? tp : "tb.bin"); Stockfish::bloxyEval = !getenv("NO_BLOXY"); if (getenv("BLOXY_SCALE")) Stockfish::bloxyScale = atoi(getenv("BLOXY_SCALE")); }
+ 
+   std::cout << engine_info() << std::endl;
+ 
